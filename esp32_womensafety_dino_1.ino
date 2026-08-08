@@ -5,14 +5,14 @@
 #include <Adafruit_SSD1306.h>
 #include <TinyGPSPlus.h>
 #include "driver/i2s.h"
+#include <math.h>
 
 // =====================================================
 // WIFI
 // =====================================================
 
-const char* ssid = "Sahilraj";
-const char* password = "12345678";
-
+const char* ssid = "Data chahiye??";
+const char* password = "pyaar se bolo";
 
 // =====================================================
 // OLED
@@ -33,7 +33,6 @@ Adafruit_SSD1306 display(
   OLED_RESET
 );
 
-
 // =====================================================
 // GPS NEO-6M
 // =====================================================
@@ -45,7 +44,6 @@ HardwareSerial GPSserial(1);
 #define GPS_RX 16
 #define GPS_TX 17
 
-
 // =====================================================
 // SIM800L
 // =====================================================
@@ -55,8 +53,7 @@ HardwareSerial SIM800(2);
 #define SIM_RX 26
 #define SIM_TX 27
 
-const char phoneNumber[] = "+9190318595473";
-
+const char phoneNumber[] = "+919304310072";
 
 // =====================================================
 // SOS BUTTON
@@ -64,8 +61,11 @@ const char phoneNumber[] = "+9190318595473";
 
 #define SOS_BUTTON 4
 
-bool sosSent = false;
+// =====================================================
+// 2-PIN BUZZER
+// =====================================================
 
+#define BUZZER_PIN 5
 
 // =====================================================
 // INMP441 MICROPHONE
@@ -77,7 +77,6 @@ bool sosSent = false;
 #define MIC_WS  25
 #define MIC_SD  33
 
-
 // =====================================================
 // MAX98357A SPEAKER
 // =====================================================
@@ -88,13 +87,13 @@ bool sosSent = false;
 #define SPK_LRC  13
 #define SPK_DIN  12
 
-
 // =====================================================
 // VARIABLES
 // =====================================================
 
 unsigned long lastDisplay = 0;
 
+bool sosSent = false;
 
 // =====================================================
 // OLED FUNCTION
@@ -108,7 +107,10 @@ void showOLED(
 
   display.clearDisplay();
 
-  display.setTextColor(SSD1306_WHITE);
+  display.setTextColor(
+    SSD1306_WHITE
+  );
+
   display.setTextSize(1);
 
   display.setCursor(0, 0);
@@ -123,9 +125,8 @@ void showOLED(
   display.display();
 }
 
-
 // =====================================================
-// WIFI CONNECTION
+// WIFI
 // =====================================================
 
 void connectWiFi() {
@@ -162,13 +163,18 @@ void connectWiFi() {
 
   Serial.println();
 
+  if (
+    WiFi.status() == WL_CONNECTED
+  ) {
 
-  if (WiFi.status() == WL_CONNECTED) {
-
-    Serial.println("WiFi CONNECTED");
+    Serial.println(
+      "WiFi CONNECTED"
+    );
 
     Serial.print("IP: ");
-    Serial.println(WiFi.localIP());
+    Serial.println(
+      WiFi.localIP()
+    );
 
     showOLED(
       "WiFi CONNECTED",
@@ -177,11 +183,12 @@ void connectWiFi() {
     );
 
     delay(2000);
-  }
 
-  else {
+  } else {
 
-    Serial.println("WiFi connection failed");
+    Serial.println(
+      "WiFi connection failed"
+    );
 
     showOLED(
       "WiFi FAILED",
@@ -192,7 +199,6 @@ void connectWiFi() {
     delay(2000);
   }
 }
-
 
 // =====================================================
 // MICROPHONE SETUP
@@ -232,7 +238,6 @@ void setupMicrophone() {
     .fixed_mclk = 0
   };
 
-
   i2s_pin_config_t pins = {
 
     .bck_io_num = MIC_SCK,
@@ -244,7 +249,6 @@ void setupMicrophone() {
 
     .data_in_num = MIC_SD
   };
-
 
   i2s_driver_install(
     MIC_I2S,
@@ -266,7 +270,6 @@ void setupMicrophone() {
     "INMP441 OK"
   );
 }
-
 
 // =====================================================
 // SPEAKER SETUP
@@ -297,7 +300,7 @@ void setupSpeaker() {
 
     .dma_buf_count = 8,
 
-    .dma_buf_len = 64,
+    .dma_buf_len = 256,
 
     .use_apll = false,
 
@@ -305,7 +308,6 @@ void setupSpeaker() {
 
     .fixed_mclk = 0
   };
-
 
   i2s_pin_config_t pins = {
 
@@ -318,7 +320,6 @@ void setupSpeaker() {
     .data_in_num =
       I2S_PIN_NO_CHANGE
   };
-
 
   i2s_driver_install(
     SPK_I2S,
@@ -341,6 +342,33 @@ void setupSpeaker() {
   );
 }
 
+// =====================================================
+// BUZZER
+// =====================================================
+
+void startBuzzer() {
+
+  Serial.println(
+    "BUZZER ON"
+  );
+
+  digitalWrite(
+    BUZZER_PIN,
+    HIGH
+  );
+}
+
+void stopBuzzer() {
+
+  Serial.println(
+    "BUZZER OFF"
+  );
+
+  digitalWrite(
+    BUZZER_PIN,
+    LOW
+  );
+}
 
 // =====================================================
 // MICROPHONE → SPEAKER
@@ -402,17 +430,273 @@ void audioPassThrough() {
   );
 }
 
+// =====================================================
+// PLAY TONE
+// =====================================================
+
+void playTone(
+  int frequency,
+  int duration
+) {
+
+  const int sampleRate = 16000;
+
+  int16_t buffer[256];
+
+  size_t bytesWritten;
+
+  float phase = 0.0;
+
+  float increment =
+    2.0 * PI *
+    frequency /
+    sampleRate;
+
+  unsigned long start =
+    millis();
+
+  while (
+    millis() - start <
+    duration
+  ) {
+
+    for (
+      int i = 0;
+      i < 256;
+      i++
+    ) {
+
+      // LOUD OUTPUT
+      buffer[i] =
+        (int16_t)(
+          sin(phase) * 30000
+        );
+
+      phase += increment;
+
+      if (
+        phase >= 2.0 * PI
+      ) {
+
+        phase -= 2.0 * PI;
+      }
+    }
+
+    i2s_write(
+      SPK_I2S,
+      buffer,
+      sizeof(buffer),
+      &bytesWritten,
+      portMAX_DELAY
+    );
+  }
+}
 
 // =====================================================
-// SEND SOS SMS
+// SOS ALARM
+// =====================================================
+
+void playSOSAlarm() {
+
+  Serial.println();
+  Serial.println(
+    "===================="
+  );
+  Serial.println(
+    "SOS ALARM"
+  );
+  Serial.println(
+    "===================="
+  );
+
+  showOLED(
+    "!!! SOS !!!",
+    "ALARM ACTIVE",
+    "Please help!"
+  );
+
+  int shortBeep = 250;
+  int longBeep  = 700;
+  int pauseTime = 150;
+
+  // ===================================================
+  // S = ...
+  // ===================================================
+
+  for (
+    int i = 0;
+    i < 3;
+    i++
+  ) {
+
+    playTone(
+      1000,
+      shortBeep
+    );
+
+    delay(pauseTime);
+  }
+
+  delay(300);
+
+  // ===================================================
+  // O = ---
+  // ===================================================
+
+  for (
+    int i = 0;
+    i < 3;
+    i++
+  ) {
+
+    playTone(
+      1000,
+      longBeep
+    );
+
+    delay(pauseTime);
+  }
+
+  delay(300);
+
+  // ===================================================
+  // S = ...
+  // ===================================================
+
+  for (
+    int i = 0;
+    i < 3;
+    i++
+  ) {
+
+    playTone(
+      1000,
+      shortBeep
+    );
+
+    delay(pauseTime);
+  }
+
+  delay(500);
+
+  Serial.println(
+    "MAX98357A SOS finished"
+  );
+}
+
+// =====================================================
+// MAKE PHONE CALL
+// =====================================================
+
+void makeCall() {
+
+  Serial.println();
+  Serial.println(
+    "===================="
+  );
+  Serial.println(
+    "CALLING SOS NUMBER"
+  );
+  Serial.println(
+    "===================="
+  );
+
+  showOLED(
+    "SOS CALL",
+    "Calling...",
+    "9304310072"
+  );
+
+  SIM800.print(
+    "ATD"
+  );
+
+  SIM800.print(
+    phoneNumber
+  );
+
+  SIM800.println(
+    ";"
+  );
+
+  delay(3000);
+
+  Serial.println(
+    "Call started"
+  );
+
+  unsigned long callStart =
+    millis();
+
+  while (
+    millis() - callStart <
+    15000
+  ) {
+
+    while (
+      SIM800.available()
+    ) {
+
+      Serial.write(
+        SIM800.read()
+      );
+    }
+
+    delay(100);
+  }
+
+  // Hang up
+  SIM800.println(
+    "ATH"
+  );
+
+  delay(2000);
+
+  Serial.println(
+    "Call ended"
+  );
+
+  showOLED(
+    "CALL FINISHED",
+    "Sending SMS...",
+    "Please wait"
+  );
+
+  delay(1000);
+}
+
+// =====================================================
+// SEND SOS
 // =====================================================
 
 void sendSOS() {
 
   Serial.println();
-  Serial.println("====================");
-  Serial.println("SOS ACTIVATED");
-  Serial.println("====================");
+  Serial.println(
+    "===================="
+  );
+  Serial.println(
+    "SOS ACTIVATED"
+  );
+  Serial.println(
+    "===================="
+  );
+
+  // ===================================================
+  // START BUZZER IMMEDIATELY
+  // ===================================================
+
+  startBuzzer();
+
+  // ===================================================
+  // PLAY MAX98357A SOS SOUND
+  // ===================================================
+
+  playSOSAlarm();
+
+  // ===================================================
+  // GET GPS
+  // ===================================================
 
   showOLED(
     "!!! SOS !!!",
@@ -420,41 +704,52 @@ void sendSOS() {
     "Please wait"
   );
 
-
-  // Get GPS data for up to 10 seconds
-
   unsigned long startTime =
     millis();
 
   while (
-    millis() - startTime < 10000
+    millis() - startTime <
+    10000
   ) {
 
-    while (GPSserial.available()) {
+    while (
+      GPSserial.available()
+    ) {
 
       gps.encode(
         GPSserial.read()
       );
     }
 
-    if (gps.location.isValid()) {
+    if (
+      gps.location.isValid()
+    ) {
+
       break;
     }
 
     delay(10);
   }
 
+  // ===================================================
+  // CALL
+  // ===================================================
 
-  // SMS mode
+  makeCall();
+
+  // ===================================================
+  // SMS
+  // ===================================================
+
+  Serial.println(
+    "Sending SMS..."
+  );
 
   SIM800.println(
     "AT+CMGF=1"
   );
 
   delay(1000);
-
-
-  // Phone number
 
   SIM800.print(
     "AT+CMGS=\""
@@ -464,12 +759,11 @@ void sendSOS() {
     phoneNumber
   );
 
-  SIM800.println("\"");
+  SIM800.println(
+    "\""
+  );
 
   delay(1000);
-
-
-  // SMS
 
   SIM800.println(
     "SOS ALERT!"
@@ -479,17 +773,19 @@ void sendSOS() {
     "Emergency assistance is needed."
   );
 
+  // ===================================================
+  // GPS LOCATION
+  // ===================================================
 
-  // GPS location
-
-  if (gps.location.isValid()) {
+  if (
+    gps.location.isValid()
+  ) {
 
     double lat =
       gps.location.lat();
 
     double lon =
       gps.location.lng();
-
 
     SIM800.print(
       "Latitude: "
@@ -500,7 +796,6 @@ void sendSOS() {
       6
     );
 
-
     SIM800.print(
       "Longitude: "
     );
@@ -509,7 +804,6 @@ void sendSOS() {
       lon,
       6
     );
-
 
     SIM800.print(
       "Google Maps: "
@@ -530,36 +824,46 @@ void sendSOS() {
       lon,
       6
     );
-  }
 
-  else {
+  } else {
 
     SIM800.println(
       "GPS location unavailable."
     );
   }
 
+  // ===================================================
+  // SEND SMS
+  // ===================================================
 
-  // Send SMS
-
-  SIM800.write(26);
+  SIM800.write(
+    26
+  );
 
   delay(5000);
 
+  // ===================================================
+  // STOP BUZZER
+  // ===================================================
+
+  stopBuzzer();
+
+  // ===================================================
+  // FINAL OLED
+  // ===================================================
 
   showOLED(
     "SOS SENT!",
-    "Location SMS sent",
-    "Stay safe"
+    "Call + SMS sent",
+    "Location included"
   );
 
   sosSent = true;
 
   Serial.println(
-    "SOS SMS sent."
+    "SOS PROCESS COMPLETE"
   );
 }
-
 
 // =====================================================
 // SETUP
@@ -567,36 +871,61 @@ void sendSOS() {
 
 void setup() {
 
-  Serial.begin(115200);
+  Serial.begin(
+    115200
+  );
 
   delay(1000);
 
-
   Serial.println();
-  Serial.println("==============================");
-  Serial.println("ESP32 SAFETY DEVICE");
-  Serial.println("==============================");
+  Serial.println(
+    "=============================="
+  );
+  Serial.println(
+    "ESP32 SAFETY DEVICE"
+  );
+  Serial.println(
+    "=============================="
+  );
 
-
-  // SOS button
+  // ===================================================
+  // SOS BUTTON
+  // ===================================================
 
   pinMode(
     SOS_BUTTON,
     INPUT_PULLUP
   );
 
+  // ===================================================
+  // BUZZER
+  // ===================================================
 
+  pinMode(
+    BUZZER_PIN,
+    OUTPUT
+  );
+
+  digitalWrite(
+    BUZZER_PIN,
+    LOW
+  );
+
+  // ===================================================
   // OLED
+  // ===================================================
 
   Wire.begin(
     OLED_SDA,
     OLED_SCL
   );
 
-  if (!display.begin(
-        SSD1306_SWITCHCAPVCC,
-        OLED_ADDRESS
-      )) {
+  if (
+    !display.begin(
+      SSD1306_SWITCHCAPVCC,
+      OLED_ADDRESS
+    )
+  ) {
 
     Serial.println(
       "OLED NOT FOUND!"
@@ -607,7 +936,6 @@ void setup() {
     }
   }
 
-
   showOLED(
     "SAFETY DEVICE",
     "Starting...",
@@ -616,13 +944,15 @@ void setup() {
 
   delay(1500);
 
-
-  // WiFi
+  // ===================================================
+  // WIFI
+  // ===================================================
 
   connectWiFi();
 
-
+  // ===================================================
   // GPS
+  // ===================================================
 
   GPSserial.begin(
     9600,
@@ -635,8 +965,9 @@ void setup() {
     "GPS UART OK"
   );
 
-
+  // ===================================================
   // SIM800L
+  // ===================================================
 
   SIM800.begin(
     9600,
@@ -651,30 +982,32 @@ void setup() {
 
   delay(1500);
 
-
   SIM800.println(
     "AT"
   );
 
   delay(1000);
 
-
-  while (SIM800.available()) {
+  while (
+    SIM800.available()
+  ) {
 
     Serial.write(
       SIM800.read()
     );
   }
 
-
-  // Audio
+  // ===================================================
+  // AUDIO
+  // ===================================================
 
   setupMicrophone();
 
   setupSpeaker();
 
-
-  // Ready
+  // ===================================================
+  // READY
+  // ===================================================
 
   Serial.println();
   Serial.println(
@@ -688,41 +1021,50 @@ void setup() {
   );
 }
 
-
 // =====================================================
 // LOOP
 // =====================================================
 
 void loop() {
 
+  // ===================================================
   // GPS
+  // ===================================================
 
-  while (GPSserial.available()) {
+  while (
+    GPSserial.available()
+  ) {
 
     gps.encode(
       GPSserial.read()
     );
   }
 
-
-  // Audio
+  // ===================================================
+  // MICROPHONE → SPEAKER
+  // ===================================================
 
   audioPassThrough();
 
-
-  // WiFi reconnect
+  // ===================================================
+  // WIFI RECONNECT
+  // ===================================================
 
   if (
     WiFi.status() != WL_CONNECTED
   ) {
 
-    static unsigned long lastReconnect = 0;
+    static unsigned long
+      lastReconnect = 0;
 
     if (
-      millis() - lastReconnect > 10000
+      millis() -
+      lastReconnect >
+      10000
     ) {
 
-      lastReconnect = millis();
+      lastReconnect =
+        millis();
 
       Serial.println(
         "WiFi reconnecting..."
@@ -732,16 +1074,18 @@ void loop() {
     }
   }
 
-
+  // ===================================================
   // OLED
+  // ===================================================
 
   if (
-    millis() - lastDisplay >= 1000
+    millis() -
+    lastDisplay >=
+    1000
   ) {
 
     lastDisplay =
       millis();
-
 
     display.clearDisplay();
 
@@ -751,39 +1095,55 @@ void loop() {
 
     display.setTextSize(1);
 
-
-    display.setCursor(0, 0);
+    display.setCursor(
+      0,
+      0
+    );
 
     display.println(
       "ESP32 SAFETY DEVICE"
     );
 
+    if (
+      gps.location.isValid()
+    ) {
 
-    if (gps.location.isValid()) {
+      display.setCursor(
+        0,
+        14
+      );
 
-      display.setCursor(0, 14);
-
-      display.print("LAT:");
+      display.print(
+        "LAT:"
+      );
 
       display.println(
         gps.location.lat(),
         5
       );
 
+      display.setCursor(
+        0,
+        28
+      );
 
-      display.setCursor(0, 28);
-
-      display.print("LON:");
+      display.print(
+        "LON:"
+      );
 
       display.println(
         gps.location.lng(),
         5
       );
 
+      display.setCursor(
+        0,
+        43
+      );
 
-      display.setCursor(0, 43);
-
-      display.print("SAT:");
+      display.print(
+        "SAT:"
+      );
 
       display.print(
         gps.satellites.value()
@@ -791,18 +1151,24 @@ void loop() {
 
     } else {
 
-      display.setCursor(0, 20);
+      display.setCursor(
+        0,
+        20
+      );
 
       display.println(
         "GPS SEARCHING..."
       );
     }
 
-
-    display.setCursor(0, 55);
+    display.setCursor(
+      0,
+      55
+    );
 
     if (
-      WiFi.status() == WL_CONNECTED
+      WiFi.status() ==
+      WL_CONNECTED
     ) {
 
       display.print(
@@ -816,31 +1182,36 @@ void loop() {
       );
     }
 
-
     display.display();
   }
 
-
-  // SOS button
+  // ===================================================
+  // SOS BUTTON
+  // ===================================================
 
   if (
-    digitalRead(SOS_BUTTON) == LOW
+    digitalRead(
+      SOS_BUTTON
+    ) == LOW
   ) {
 
     delay(50);
 
-
     if (
-      digitalRead(SOS_BUTTON) == LOW
+      digitalRead(
+        SOS_BUTTON
+      ) == LOW
       &&
       !sosSent
     ) {
 
       sendSOS();
 
-
+      // Wait for button release
       while (
-        digitalRead(SOS_BUTTON) == LOW
+        digitalRead(
+          SOS_BUTTON
+        ) == LOW
       ) {
 
         delay(10);
@@ -848,10 +1219,13 @@ void loop() {
     }
   }
 
+  // ===================================================
+  // SIM800L RESPONSE
+  // ===================================================
 
-  // SIM800L response
-
-  while (SIM800.available()) {
+  while (
+    SIM800.available()
+  ) {
 
     Serial.write(
       SIM800.read()
